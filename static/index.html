@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>App Forge</title>
+  <style>
+    :root {
+      --bg: #0f0f13;
+      --surface: #1a1a24;
+      --surface2: #22222f;
+      --border: #2d2d3d;
+      --accent: #6c5ce7;
+      --accent2: #a29bfe;
+      --green: #00cec9;
+      --green-dim: #00b89422;
+      --red: #ff6b6b;
+      --text: #e8e8f0;
+      --text-dim: #888899;
+      --radius: 14px;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Ambient glow ── */
+    body::before {
+      content: '';
+      position: fixed;
+      top: -40%; left: -20%;
+      width: 80vw; height: 80vw;
+      background: radial-gradient(circle, rgba(108,92,231,.12) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Header ── */
+    header {
+      position: sticky; top: 0; z-index: 10;
+      backdrop-filter: blur(20px);
+      background: rgba(15,15,19,.75);
+      border-bottom: 1px solid var(--border);
+      padding: 18px 40px;
+      display: flex; align-items: center; gap: 14px;
+    }
+    header .logo {
+      width: 36px; height: 36px;
+      background: linear-gradient(135deg, var(--accent), var(--green));
+      border-radius: 10px;
+      display: grid; place-items: center;
+      font-weight: 800; font-size: 18px; color: #fff;
+    }
+    header h1 { font-size: 20px; font-weight: 700; letter-spacing: -.3px; }
+    header h1 span { color: var(--accent2); }
+
+    /* ── Main layout ── */
+    .container {
+      position: relative; z-index: 1;
+      display: grid;
+      grid-template-columns: 1fr 420px;
+      gap: 0;
+      min-height: calc(100vh - 73px);
+    }
+
+    /* ── Left: prompt area ── */
+    .prompt-area {
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      padding: 60px 48px;
+      transition: all .4s ease;
+    }
+    .prompt-area.pushed-up {
+      justify-content: flex-start;
+      padding-top: 40px;
+    }
+    .prompt-area h2 {
+      font-size: 38px; font-weight: 800;
+      background: linear-gradient(135deg, var(--text), var(--accent2));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      margin-bottom: 8px; text-align: center;
+    }
+    .prompt-area p.subtitle {
+      color: var(--text-dim); font-size: 15px; margin-bottom: 36px; text-align: center;
+    }
+
+    .input-group {
+      width: 100%; max-width: 640px;
+    }
+    .input-group textarea {
+      width: 100%; height: 120px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      color: var(--text);
+      font-size: 15px; font-family: inherit;
+      resize: vertical;
+      outline: none;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    .input-group textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(108,92,231,.18);
+    }
+    .input-group textarea::placeholder { color: var(--text-dim); }
+
+    .btn-row {
+      display: flex; gap: 12px; margin-top: 16px;
+    }
+    .btn {
+      padding: 12px 28px;
+      border: none; border-radius: 10px;
+      font-size: 15px; font-weight: 600;
+      cursor: pointer;
+      transition: transform .12s, box-shadow .2s, opacity .2s;
+    }
+    .btn:active { transform: scale(.97); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), #8b7cf8);
+      color: #fff;
+      box-shadow: 0 4px 20px rgba(108,92,231,.35);
+    }
+    .btn-primary:hover { box-shadow: 0 6px 28px rgba(108,92,231,.5); }
+    .btn-primary:disabled {
+      opacity: .45; cursor: not-allowed;
+      box-shadow: none;
+    }
+    .btn-ghost {
+      background: var(--surface2);
+      color: var(--text-dim);
+      border: 1px solid var(--border);
+    }
+    .btn-ghost:hover { color: var(--text); border-color: var(--text-dim); }
+
+    /* ── Result card (shows after completion) ── */
+    .result-card {
+      display: none;
+      width: 100%; max-width: 640px;
+      margin-top: 32px;
+      background: var(--surface);
+      border: 1px solid var(--green);
+      border-radius: var(--radius);
+      padding: 28px;
+      animation: slideUp .4s ease;
+    }
+    .result-card.visible { display: block; }
+    .result-card h3 {
+      color: var(--green); font-size: 18px; margin-bottom: 6px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .result-card .path {
+      margin-top: 12px; padding: 12px 16px;
+      background: var(--bg); border-radius: 8px;
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      font-size: 13px; color: var(--accent2);
+      word-break: break-all;
+    }
+    .result-card .file-list {
+      margin-top: 14px; list-style: none;
+    }
+    .result-card .file-list li {
+      padding: 6px 0; font-size: 13px; color: var(--text-dim);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 8px;
+    }
+    .result-card .file-list li::before {
+      content: ''; display: inline-block;
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--green);
+    }
+
+    /* ── Right: status panel ── */
+    .status-panel {
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      padding: 28px 24px;
+      overflow-y: auto;
+      display: flex; flex-direction: column;
+    }
+    .status-panel h3 {
+      font-size: 14px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: .8px;
+      color: var(--text-dim); margin-bottom: 20px;
+    }
+
+    .timeline { flex: 1; display: flex; flex-direction: column; gap: 0; }
+
+    .event {
+      position: relative;
+      padding: 14px 16px 14px 34px;
+      border-left: 2px solid var(--border);
+      margin-left: 8px;
+      animation: fadeIn .35s ease;
+    }
+    .event::before {
+      content: '';
+      position: absolute; left: -7px; top: 18px;
+      width: 12px; height: 12px;
+      border-radius: 50%;
+      background: var(--surface2);
+      border: 2px solid var(--border);
+    }
+    .event.active::before {
+      background: var(--accent);
+      border-color: var(--accent);
+      box-shadow: 0 0 8px rgba(108,92,231,.5);
+    }
+    .event.done::before {
+      background: var(--green);
+      border-color: var(--green);
+      box-shadow: 0 0 8px rgba(0,206,201,.4);
+    }
+    .event.error::before {
+      background: var(--red);
+      border-color: var(--red);
+    }
+    .event .ev-title {
+      font-size: 13px; font-weight: 700; margin-bottom: 4px;
+      text-transform: uppercase; letter-spacing: .4px;
+    }
+    .event.active .ev-title { color: var(--accent2); }
+    .event.done .ev-title { color: var(--green); }
+    .event.error .ev-title { color: var(--red); }
+    .event .ev-msg {
+      font-size: 13px; color: var(--text-dim); line-height: 1.5;
+    }
+    .event .ev-details {
+      margin-top: 8px; padding: 10px 12px;
+      background: var(--bg); border-radius: 8px;
+      font-size: 12px; color: var(--text-dim);
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      max-height: 180px; overflow-y: auto;
+      white-space: pre-wrap; word-break: break-word;
+    }
+
+    /* ── Progress bar ── */
+    .progress-wrap {
+      display: none;
+      margin-top: 18px;
+      width: 100%; max-width: 640px;
+    }
+    .progress-wrap.visible { display: block; }
+    .progress-label {
+      font-size: 13px; color: var(--text-dim); margin-bottom: 8px;
+      display: flex; justify-content: space-between;
+    }
+    .progress-bar {
+      height: 6px; border-radius: 3px;
+      background: var(--surface2);
+      overflow: hidden;
+    }
+    .progress-bar .fill {
+      height: 100%; border-radius: 3px;
+      background: linear-gradient(90deg, var(--accent), var(--green));
+      transition: width .4s ease;
+      width: 0%;
+    }
+
+    /* ── Animations ── */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: .4; }
+    }
+    .pulsing { animation: pulse 1.5s infinite; }
+
+    /* ── Empty state ── */
+    .empty-state {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      color: var(--text-dim); text-align: center;
+    }
+    .empty-state svg { opacity: .25; margin-bottom: 14px; }
+    .empty-state p { font-size: 13px; }
+
+    /* ── Responsive ── */
+    @media (max-width: 900px) {
+      .container { grid-template-columns: 1fr; }
+      .status-panel {
+        border-left: none; border-top: 1px solid var(--border);
+        max-height: 50vh;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">A</div>
+  <h1>App <span>Forge</span></h1>
+</header>
+
+<div class="container">
+  <!-- Left: Prompt -->
+  <div class="prompt-area" id="promptArea">
+    <h2>What do you want to build?</h2>
+    <p class="subtitle">Describe your app and we'll generate the full source code.</p>
+
+    <div class="input-group">
+      <textarea id="promptInput" placeholder="e.g. Build a modern weather dashboard with HTML, CSS, and JavaScript that shows current weather and a 5-day forecast..."></textarea>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="generateBtn" onclick="startGeneration()">Generate App</button>
+        <button class="btn btn-ghost" id="clearBtn" onclick="resetUI()">Clear</button>
+      </div>
+    </div>
+
+    <div class="progress-wrap" id="progressWrap">
+      <div class="progress-label">
+        <span id="progressText">Preparing...</span>
+        <span id="progressPct">0%</span>
+      </div>
+      <div class="progress-bar"><div class="fill" id="progressFill"></div></div>
+    </div>
+
+    <div class="result-card" id="resultCard">
+      <h3>
+        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4 12 14.01l-3-3"/></svg>
+        Generation Complete
+      </h3>
+      <p style="color:var(--text-dim);font-size:14px;margin-top:4px;">Your project is ready!</p>
+      <div class="path" id="projectPath"></div>
+      <ul class="file-list" id="fileList"></ul>
+    </div>
+  </div>
+
+  <!-- Right: Status Panel -->
+  <div class="status-panel">
+    <h3>Generation Status</h3>
+    <div class="timeline" id="timeline">
+      <div class="empty-state" id="emptyState">
+        <svg width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M12 6v6l4 2"/><circle cx="12" cy="12" r="10"/></svg>
+        <p>Enter a prompt and click<br><strong>Generate App</strong> to begin.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const promptInput = document.getElementById('promptInput');
+  const generateBtn = document.getElementById('generateBtn');
+  const timeline    = document.getElementById('timeline');
+  const emptyState  = document.getElementById('emptyState');
+  const promptArea  = document.getElementById('promptArea');
+  const progressWrap= document.getElementById('progressWrap');
+  const progressFill= document.getElementById('progressFill');
+  const progressText= document.getElementById('progressText');
+  const progressPct = document.getElementById('progressPct');
+  const resultCard  = document.getElementById('resultCard');
+  const projectPath = document.getElementById('projectPath');
+  const fileList    = document.getElementById('fileList');
+
+  let evtSource = null;
+  let totalSteps = 0;
+
+  function addEvent(cls, title, msg, details) {
+    emptyState.style.display = 'none';
+    const div = document.createElement('div');
+    div.className = 'event ' + cls;
+    let html = `<div class="ev-title">${title}</div><div class="ev-msg">${msg}</div>`;
+    if (details) html += `<div class="ev-details">${details}</div>`;
+    div.innerHTML = html;
+    timeline.appendChild(div);
+    div.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    return div;
+  }
+
+  function setProgress(step, total, label) {
+    progressWrap.classList.add('visible');
+    const pct = Math.round((step / total) * 100);
+    progressFill.style.width = pct + '%';
+    progressText.textContent = label;
+    progressPct.textContent = pct + '%';
+  }
+
+  function startGeneration() {
+    const prompt = promptInput.value.trim();
+    if (!prompt) { promptInput.focus(); return; }
+
+    generateBtn.disabled = true;
+    promptArea.classList.add('pushed-up');
+    resultCard.classList.remove('visible');
+    timeline.querySelectorAll('.event').forEach(e => e.remove());
+    emptyState.style.display = 'none';
+    progressFill.style.width = '0%';
+
+    const activeEv = addEvent('active pulsing', 'Starting', 'Sending prompt to App Forge...');
+
+    evtSource = new EventSource('/api/generate?prompt=' + encodeURIComponent(prompt));
+
+    evtSource.addEventListener('status', e => {
+      const d = JSON.parse(e.data);
+      activeEv.classList.remove('active', 'pulsing');
+      activeEv.classList.add('done');
+      activeEv.querySelector('.ev-title').textContent = 'Connected';
+      activeEv.querySelector('.ev-msg').textContent = d.message;
+      setProgress(0, 1, 'Running planner...');
+    });
+
+    evtSource.addEventListener('node_complete', e => {
+      const d = JSON.parse(e.data);
+      const node = d.node;
+      let detailStr = null;
+
+      if (node === 'planner') {
+        setProgress(1, 4, 'Planner done — running architect...');
+        detailStr = `App: ${d.details.name}\nStack: ${d.details.techstack}\nFeatures: ${d.details.features.join(', ')}\nFiles: ${d.details.files.map(f => f.path).join(', ')}`;
+      } else if (node === 'architect') {
+        totalSteps = d.details.steps.length;
+        setProgress(2, 2 + totalSteps, `Architect done — ${totalSteps} coding steps`);
+        detailStr = d.details.steps.map((s, i) => `${i+1}. ${s.filepath}`).join('\n');
+      }
+      addEvent('done', node + ' ✓', d.message, detailStr);
+    });
+
+    evtSource.addEventListener('coder_step', e => {
+      const d = JSON.parse(e.data);
+      const stepsCompleted = d.step_index;
+      setProgress(2 + stepsCompleted, 2 + totalSteps, `Coding step ${stepsCompleted}/${totalSteps}: ${d.filepath}`);
+      addEvent('done', `Coder — Step ${stepsCompleted}/${totalSteps}`, `Wrote ${d.filepath}`);
+    });
+
+    evtSource.addEventListener('done', e => {
+      const d = JSON.parse(e.data);
+      evtSource.close();
+      addEvent('done', 'Complete ✓', d.message);
+      setProgress(1, 1, 'Done!');
+      generateBtn.disabled = false;
+
+      projectPath.textContent = d.project_path;
+      fileList.innerHTML = '';
+      (d.files || []).forEach(f => {
+        const li = document.createElement('li');
+        li.textContent = f;
+        fileList.appendChild(li);
+      });
+      resultCard.classList.add('visible');
+    });
+
+    evtSource.addEventListener('error', e => {
+      let msg = 'Connection lost';
+      try { msg = JSON.parse(e.data).message; } catch(_) {}
+      addEvent('error', 'Error', msg);
+      setProgress(0, 1, 'Error');
+      progressFill.style.background = 'var(--red)';
+      evtSource.close();
+      generateBtn.disabled = false;
+    });
+
+    evtSource.onerror = () => {
+      if (evtSource.readyState === EventSource.CLOSED) return;
+      addEvent('error', 'Disconnected', 'SSE connection lost. Check server logs.');
+      evtSource.close();
+      generateBtn.disabled = false;
+    };
+  }
+
+  function resetUI() {
+    if (evtSource) { evtSource.close(); evtSource = null; }
+    promptInput.value = '';
+    promptArea.classList.remove('pushed-up');
+    generateBtn.disabled = false;
+    progressWrap.classList.remove('visible');
+    resultCard.classList.remove('visible');
+    timeline.querySelectorAll('.event').forEach(e => e.remove());
+    emptyState.style.display = '';
+  }
+
+  promptInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); startGeneration(); }
+  });
+</script>
+
+</body>
+</html>
